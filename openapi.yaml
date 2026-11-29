@@ -1,0 +1,302 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: REST API сервісу скорочення посилань (Лабораторна робота № 6)
+  contact:
+    name: Student Lab 6
+    email: student@example.com
+  license:
+    name: MIT
+    url: https://opensource.org
+
+servers:
+  - url: http://localhost:8080
+    description: Локальний сервер розробки
+
+security: []
+
+tags:
+  - name: Links
+    description: Управління короткими посиланнями
+  - name: Redirect
+    description: Перенаправлення за коротким кодом
+  - name: System
+    description: Службові ендпоінти
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Перевірка стану сервера та БД
+      tags: [System]
+      responses:
+        '200':
+          description: Сервер і база даних працюють
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  database:
+                    type: string
+                    example: connected
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          description: База даних недоступна
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  database:
+                    type: string
+                    example: disconnected
+
+  /api/links:
+    get:
+      operationId: listLinks
+      summary: Отримати перелік усіх посилань
+      tags: [Links]
+      responses:
+        '200':
+          description: Список усіх скорочених посилань
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    post:
+      operationId: createLink
+      summary: Створити коротке посилання
+      tags: [Links]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLinkRequest'
+      responses:
+        '201':
+          description: Коротке посилання успішно створено
+          headers:
+            Location:
+              description: Шлях до створеного ресурсу
+              schema:
+                type: string
+                example: /api/links/aB3xK9
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/links/{code}:
+    parameters:
+      - $ref: '#/components/parameters/ShortCodeParam'
+
+    get:
+      operationId: getLink
+      summary: Отримати інформацію про одне посилання
+      tags: [Links]
+      responses:
+        '200':
+          description: Детальна інформація про посилання
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    patch:
+      operationId: updateLink
+      summary: Змінити оригінальну адресу існуючого посилання
+      tags: [Links]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLinkRequest'
+      responses:
+        '200':
+          description: Оригінальну адресу оновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+    delete:
+      operationId: deleteLink
+      summary: Видалити коротке посилання
+      tags: [Links]
+      responses:
+        '204':
+          description: Посилання успішно видалено (тіло відповіді відсутнє)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /{code}:
+    get:
+      operationId: redirectLink
+      summary: Перейти за коротким посиланням
+      tags: [Redirect]
+      parameters:
+        - $ref: '#/components/parameters/ShortCodeParam'
+      responses:
+        '302':
+          description: Тимчасове перенаправлення на оригінальну URL-адресу
+          headers:
+            Location:
+              description: Оригінальна URL-адреса
+              schema:
+                type: string
+                format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+components:
+  parameters:
+    ShortCodeParam:
+      name: code
+      in: path
+      required: true
+      description: Унікальний короткий код або користувацький alias
+      schema:
+        type: string
+        minLength: 3
+        maxLength: 32
+        pattern: '^[a-zA-Z0-9_-]+$'
+        example: aB3xK9
+
+  responses:
+    BadRequest:
+      description: Некоректні вхідні дані
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Ресурс не знайдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Короткий код уже зайнятий або зарезервований
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: Внутрішня помилка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    Link:
+      type: object
+      required:
+        - short_code
+        - short_url
+        - original_url
+        - clicks
+        - created_at
+      properties:
+        short_code:
+          type: string
+          example: aB3xK9
+        short_url:
+          type: string
+          format: uri
+          example: http://localhost:8080/aB3xK9
+        original_url:
+          type: string
+          format: uri
+          example: https://mozilla.org
+        clicks:
+          type: integer
+          minimum: 0
+          example: 5
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-11-29T10:35:00.000Z'
+
+    CreateLinkRequest:
+      type: object
+      required:
+        - original_url
+      properties:
+        original_url:
+          type: string
+          format: uri
+          description: Цільова адреса (має починатися з http:// або https://)
+          example: https://mozilla.org
+        alias:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[a-zA-Z0-9_-]+$'
+          description: Необов'язковий власний короткий код (латиниця, цифри, дефіс, підкреслення)
+          example: mdn-http
+
+    UpdateLinkRequest:
+      type: object
+      required:
+        - original_url
+      properties:
+        original_url:
+          type: string
+          format: uri
+          description: Нова цільова адреса (http:// або https://)
+          example: https://expressjs.com
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Текстовий опис помилки
+          example: Invalid URL format
