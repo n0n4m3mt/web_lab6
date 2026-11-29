@@ -1,0 +1,104 @@
+# 1. GET /health — Перевірка стану сервера та бази даних (200 OK / 503 Service Unavailable)
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: application/json'
+
+# 2. POST /api/links — Створення короткого посилання з власним alias (201 Created)
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://developer.mozilla.org/uk/",
+  "alias": "mdn-http"
+}'
+
+# 3. POST /api/links — Створення короткого посилання з автоматичною генерацією коду (201 Created)
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://expressjs.com/"
+}'
+
+# 4. POST /api/links — Помилка валідації некоректної URL-адреси (400 Bad Request)
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "not-a-valid-url"
+}'
+
+# 5. POST /api/links — Спроба створити посилання із зайнятим alias (409 Conflict)
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://google.com",
+  "alias": "mdn-http"
+}'
+
+# 6. GET /api/links — Отримання переліку всіх збережених посилань (200 OK)
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json'
+
+# 7. GET /api/links/{code} — Отримання інформації про конкретне посилання (200 OK)
+curl -X 'GET' \
+  'http://localhost:8080/api/links/mdn-http' \
+  -H 'accept: application/json'
+
+# 8. GET /api/links/{code} — Запит неіснуючого короткого коду (404 Not Found)
+curl -X 'GET' \
+  'http://localhost:8080/api/links/aB3xK9' \
+  -H 'accept: application/json'
+
+# 9. GET /{code} — Перехід за коротким посиланням та інкремент лічильника (302 Found)
+curl -i -X 'GET' \
+  'http://localhost:8080/mdn-http' \
+  -H 'accept: */*'
+
+# 10. GET /{code} — Перехід за неіснуючим коротким кодом (404 Not Found)
+curl -X 'GET' \
+  'http://localhost:8080/aB3xK9' \
+  -H 'accept: application/json'
+
+# 11. PATCH /api/links/{code} — Оновлення цільової URL-адреси посилання (200 OK)
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/mdn-http' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://nodejs.org/"
+}'
+
+# 12. PATCH /api/links/{code} — Помилка валідації при оновленні (400 Bad Request)
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/mdn-http' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "bad-url"
+}'
+
+# 13. PATCH /api/links/{code} — Спроба оновити неіснуюче посилання (404 Not Found)
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/aB3xK9' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "original_url": "https://nodejs.org/"
+}'
+
+# 14. DELETE /api/links/{code} — Видалення існуючого посилання (204 No Content)
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/mdn-http' \
+  -H 'accept: */*'
+
+# 15. DELETE /api/links/{code} — Повторне видалення / видалення неіснуючого коду (404 Not Found)
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/mdn-http' \
+  -H 'accept: application/json'
